@@ -375,9 +375,7 @@ class TreeBuilder:
                 for det_col in det_cols:
                     if det_col not in ids_details_tally[ik]:
                         ids_details_tally[ik][det_col] = defaultdict(int)
-                    if hcol != idx:
-                        ids_details_tally[ik][det_col][""] += 1
-                    else:
+                    if hcol == idx:
                         ids_details_tally[ik][det_col][r[det_col]] += 1
 
     def convert_flattened_to_normal(
@@ -548,7 +546,8 @@ class TreeBuilder:
                 ik = ID.lower()
                 if ids_details_tally[ik]:
                     details = [
-                        max(detail_dct.items(), key=itemgetter(1))[0] for detail_dct in ids_details_tally[ik].values()
+                        max(detail_dct.items(), key=itemgetter(1))[0] if detail_dct else ""
+                        for detail_dct in ids_details_tally[ik].values()
                     ]
                     if len(details) < num_detail_cols_to_be_added:
                         details += list(repeat("", num_detail_cols_to_be_added - len(details)))
