@@ -264,7 +264,7 @@ class TreeBuilder:
             elif not justify_left and reverse:
                 row = []
                 if detail_columns:
-                    row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
+                    row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
                 row.append(node.name)
             if node.ps[pc]:
                 iid = node.ps[pc]
@@ -282,7 +282,7 @@ class TreeBuilder:
                             row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
                     elif not justify_left and reverse:
                         if detail_columns:
-                            row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
+                            row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
                         row.append(node.name)
 
                     if node.ps[pc]:
@@ -335,6 +335,29 @@ class TreeBuilder:
         if add_index:
             return [["Index"] + output_headers] + [[f"{rn}"] + r for rn, r in enumerate(output_sheet)]
         return [output_headers] + output_sheet
+
+    def _add_single_hierarchy_column_ids(
+        self,
+        data: list[list[str]],
+        hier_cols: list[int],
+        to_add: dict,
+        ids_parents_tally: dict,
+    ) -> None:
+        # A single hierarchy column has no parent column to pair with, so the
+        # pair walk never records the ID.
+        if len(hier_cols) != 1:
+            return
+        col = hier_cols[0]
+        for r in islice(data, 1, None):
+            ID = r[col]
+            if not ID:
+                continue
+            ik = ID.lower()
+            if ik not in to_add:
+                to_add[ik] = (ID, "")
+            if ik not in ids_parents_tally:
+                ids_parents_tally[ik] = defaultdict(int)
+            ids_parents_tally[ik][""] += 1
 
     def _process_detail_columns(
         self, fmt: int, hier_cols_detail_cols: dict, ids_details_tally: dict, idx: int, r: list[str]
@@ -497,6 +520,7 @@ class TreeBuilder:
                                 to_add[ik] = (ID, par)
                         if pcol == hier_cols[-1] and pk not in to_add and par:
                             to_add[pk] = (par, "")
+            self._add_single_hierarchy_column_ids(data, hier_cols, to_add, ids_parents_tally)
             # details
             for ik, dct in ids_details_tally.items():
                 for det_col, detail_dct in dct.items():
@@ -581,6 +605,7 @@ class TreeBuilder:
                                 to_add[ik] = (ID, par)
                         if pcol == hier_cols[-1] and pk not in to_add and par:
                             to_add[pk] = (par, "")
+            self._add_single_hierarchy_column_ids(data, hier_cols, to_add, ids_parents_tally)
 
             for ik, dct in ids_parents_tally.items():
                 if len(dct) > 1:
