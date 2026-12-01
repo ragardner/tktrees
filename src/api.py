@@ -100,14 +100,22 @@ def _arg_column(kind: str):
     return parse
 
 
-def _arg_parent_columns(value: str) -> list[int]:
+def _arg_column_list(value: str, flag: str, kind: str) -> list[int]:
     tokens = [part.strip() for part in value.split(",") if part.strip()]
     if not tokens:
-        raise argparse.ArgumentTypeError("Missing --parents (comma-separated column indexes or letters)")
+        raise argparse.ArgumentTypeError(f"Missing {flag} (comma-separated column indexes or letters)")
     try:
-        return sorted(_column_index(token, "Parent") for token in tokens)
+        return [_column_index(token, kind) for token in tokens]
     except ValueError as e:
         raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def _arg_parent_columns(value: str) -> list[int]:
+    return sorted(_arg_column_list(value, "--parents", "Parent"))
+
+
+def _arg_detail_columns(value: str) -> list[int]:
+    return _arg_column_list(value, "--detail-columns", "Detail")
 
 
 def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
@@ -222,6 +230,17 @@ def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
         action="store_true",
         dest="detail_columns",
         help="Include detail columns",
+    )
+    flatten.add_argument(
+        "--detail-columns",
+        dest="detail_cols_indices",
+        type=_arg_detail_columns,
+        metavar="COLUMNS",
+        help=(
+            "Which detail columns to include, comma-separated indexes or letters (e.g. 2,3 or C,D). "
+            "Requires --details. Without this flag, --details includes every detail column. "
+            "Columns are written in sheet order. The ID column and parent columns are rejected"
+        ),
     )
     flatten.add_argument(
         "--justify",

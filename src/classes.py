@@ -950,6 +950,7 @@ def tk_trees_api(
     overwrite_file: bool = False,
     flatten_id_column: int | None = None,
     flatten_parent_column: int | None = None,
+    detail_cols_indices: None | list[int] = None,
 ) -> None:
     try:
         dialect = csv_dialect_from_delim(csv_delimiter)
@@ -1000,7 +1001,25 @@ def tk_trees_api(
                 raise Exception("unique is only valid with the unflatten action")
             if flatten_id_column is None or flatten_parent_column is None:
                 raise Exception("flatten requires id and parent column indexes")
+            if detail_cols_indices is not None and not detail_columns:
+                raise Exception("--detail-columns requires --details")
             headers_orig = sheet.pop(0)
+            if detail_cols_indices is not None:
+                parents = set(all_parent_column_indexes)
+                problems = []
+                seen = set()
+                for i in detail_cols_indices:
+                    if i in seen:
+                        continue
+                    seen.add(i)
+                    if i < 0 or i >= len(headers_orig):
+                        problems.append(f"column {i} is outside the header row")
+                    elif i == flatten_id_column:
+                        problems.append(f"column {i} ({headers_orig[i]}) is the ID column")
+                    elif i in parents:
+                        problems.append(f"column {i} ({headers_orig[i]}) is a parent column")
+                if problems:
+                    raise Exception("Detail column list: " + "; ".join(problems))
             sheet, nodes, _warnings, _ = TreeBuilder().build(
                 input_sheet=sheet,
                 output_sheet=[],
@@ -1025,6 +1044,7 @@ def tk_trees_api(
                 justify_left=justify_left,
                 reverse=order == "base-top",
                 add_index=add_index,
+                detail_cols_indices=detail_cols_indices,
             )
 
         elif api_action == "unflatten":

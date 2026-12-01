@@ -746,6 +746,7 @@ The output file must be .csv, .tsv, .xlsx or .json. Suffix case is ignored when 
 - `--output-sheet NAME` xlsx output sheet. Default: input sheet name, or Sheet1
 - `--delim CHAR` delimiter for csv/tsv output. Default: comma, or tab if the output filepath ends with `.tsv`. `--delim` overrides that. Examples: `--delim tab`, `--delim ,`, `--delim "|"`
 - `--order top-base` or `--order base-top` for **flatten** output direction. Default `top-base`. `base-top` is the same as GUI Reverse order.
+- `--detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--detail-columns C` or `--detail-columns 2,3`. This chooses which detail columns to include. Without this flag, `--details` includes every detail column. The columns are written in sheet order. The ID column and parent columns are rejected.
 
 If the delimiter is a shell special character such as `|`, `;`, `>` or `&`, quote it e.g. `--delim "|"`. Without quotes the shell treats those characters as operators and they never reach the program.
 
@@ -755,6 +756,7 @@ Omitted flags are off.
 |-------------|---------------------------------|--------------------|
 | --overwrite | Replace output if it exists     | flatten, unflatten |
 | --details   | Include detail columns          | flatten            |
+| --detail-columns | Which detail columns to include. Requires --details. Default with --details: every detail column | flatten |
 | --justify   | Pack shorter paths to the left  | flatten            |
 | --index     | Add an index column             | flatten            |
 | --order     | top-base (default) or base-top  | flatten            |
