@@ -244,6 +244,10 @@ class Export_Flattened_Popup(tk.Toplevel):
         self.view_menu.add_checkbutton(
             label="Show Detail Excluder", variable=self.show_detail_var, command=self.reconfigure_panels, **menu_kwargs
         )
+        self.show_end_detail_var = tk.BooleanVar(value=False)
+        self.view_menu.add_checkbutton(
+            label="Show End Details", variable=self.show_end_detail_var, command=self.reconfigure_panels, **menu_kwargs
+        )
 
         self.protocol("WM_DELETE_WINDOW", self.USER_HAS_CLOSED_WINDOW)
         self.USER_HAS_QUIT = False
@@ -251,6 +255,7 @@ class Export_Flattened_Popup(tk.Toplevel):
         self.grid_columnconfigure(0, weight=0)
         self.grid_columnconfigure(1, weight=0)
         self.grid_columnconfigure(2, weight=0)
+        self.grid_columnconfigure(3, weight=0)
         self.grid_rowconfigure(0, weight=1)
 
         self.left_frame = tk.Frame(self, bg=themes[theme].top_left_bg)
@@ -372,13 +377,42 @@ class Export_Flattened_Popup(tk.Toplevel):
 
         self.detail_col_selector = Fast_Selector(self.detail_frame, theme=theme)
         self.detail_col_selector.grid(row=1, column=0, columnspan=2, sticky="nswe", padx=10, pady=(10, 0))
-        self.detail_col_selector.load_cols(
-            [
-                self.C.headers[h].name
-                for h in range(len(self.C.headers))
-                if self.C.headers[h].type_ not in ("ID", "Parent")
-            ]
+        detail_names = [
+            self.C.headers[h].name
+            for h in range(len(self.C.headers))
+            if self.C.headers[h].type_ not in ("ID", "Parent")
+        ]
+        self.detail_col_selector.load_cols(detail_names)
+
+        self.end_detail_frame = Frame(self, theme=theme)
+        self.end_detail_frame.grid_propagate(0)
+        self.end_detail_frame.grid_rowconfigure(1, weight=1)
+        self.end_detail_frame.grid_columnconfigure(0, weight=1)
+        self.end_detail_frame.grid_columnconfigure(1, weight=0)
+
+        self.end_detail_label = Label(
+            self.end_detail_frame,
+            text="End ID Details:",
+            font=EFB,
+            theme=theme,
         )
+        self.end_detail_label.grid(row=0, column=0, sticky="nsw", padx=10, pady=(10, 0))
+        self.end_detail_label.update_idletasks()
+
+        self.hide_end_detail_button = tk.Button(
+            self.end_detail_frame,
+            text="X",
+            command=lambda: (self.show_end_detail_var.set(False), self.reconfigure_panels()),
+            bg=themes[theme].top_left_bg,
+            fg=themes[theme].table_fg,
+            relief="flat",
+        )
+        self.hide_end_detail_button.grid(row=0, column=1, sticky="ne", padx=10, pady=(10, 0))
+        self.hide_end_detail_button.update_idletasks()
+
+        self.end_detail_selector = Fast_Selector(self.end_detail_frame, theme=theme)
+        self.end_detail_selector.grid(row=1, column=0, columnspan=2, sticky="nswe", padx=10, pady=(10, 0))
+        self.end_detail_selector.set_sheet_data([[name] for name in detail_names])
 
         self.sheetdisplay.enable_bindings("all", "ctrl_select")
         self.sheetdisplay.extra_bindings("begin_edit_cell", self.begin_edit)
@@ -401,6 +435,7 @@ class Export_Flattened_Popup(tk.Toplevel):
     def reconfigure_panels(self):
         self.left_frame.grid_remove()
         self.detail_frame.grid_remove()
+        self.end_detail_frame.grid_remove()
         current_col = 0
         if self.show_controls_var.get():
             self.left_frame.grid(row=0, column=current_col, rowspan=8, sticky="nsw")
@@ -408,17 +443,27 @@ class Export_Flattened_Popup(tk.Toplevel):
         if self.show_detail_var.get():
             self.detail_frame.grid(row=0, column=current_col, rowspan=8, sticky="ns")
             current_col += 1
+        if self.show_end_detail_var.get():
+            self.end_detail_frame.grid(row=0, column=current_col, rowspan=8, sticky="ns")
+            current_col += 1
         sheet_col = current_col
         self.sheetdisplay.grid_configure(column=sheet_col)
         current_col += 1
-        for c in range(3):
+        for c in range(4):
             self.grid_columnconfigure(c, weight=0)
         self.grid_columnconfigure(sheet_col, weight=1)
         self.status_bar.grid_configure(column=0, columnspan=current_col)
-        if self.show_detail_var.get():
-            width = self.detail_label.winfo_reqwidth() + self.hide_detail_button.winfo_reqwidth() + 70
-            self.detail_frame.config(width=width)
-            self.detail_col_selector.update_display()
+        if self.show_detail_var.get() or self.show_end_detail_var.get():
+            width = max(
+                self.detail_label.winfo_reqwidth() + self.hide_detail_button.winfo_reqwidth(),
+                self.end_detail_label.winfo_reqwidth() + self.hide_end_detail_button.winfo_reqwidth(),
+            ) + 70
+            if self.show_detail_var.get():
+                self.detail_frame.config(width=width)
+                self.detail_col_selector.update_display()
+            if self.show_end_detail_var.get():
+                self.end_detail_frame.config(width=width)
+                self.end_detail_selector.update_display()
 
     def end_edit(self, event=None):
         self.bind("<Escape>", self.cancel)
@@ -503,12 +548,16 @@ class Export_Flattened_Popup(tk.Toplevel):
         self.sheetdisplay.deselect("all")
 
         selected_cols = self.detail_col_selector.get_selected_rows()
+        selected_end_cols = self.end_detail_selector.get_selected_rows()
         finalized_cols = set()
+        end_cols = []
         ctr = 0
         for i, h in enumerate(self.C.headers):
             if h.type_ not in ("ID", "Parent"):
                 if ctr in selected_cols:
                     finalized_cols.add(i)
+                if ctr in selected_end_cols:
+                    end_cols.append(i)
                 ctr += 1
         self.sheetdisplay.set_sheet_data(
             data=TreeBuilder().build_flattened(
@@ -526,6 +575,7 @@ class Export_Flattened_Popup(tk.Toplevel):
                 empty_cells_to_none=True,
                 detail_cols_indices=finalized_cols,
                 remove_end_ids=self.subtract_levels_var.get(),
+                end_detail_cols_indices=end_cols or None,
             ),
             verify=False,
         )

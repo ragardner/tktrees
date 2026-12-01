@@ -375,6 +375,10 @@ Pick which hierarchy (parent column) to flatten. Then:
 
 View -> Show Detail Excluder lets you leave some detail columns out.
 
+View -> Show End Details opens End ID Details. Nothing is selected at first. Columns selected there are written for the end ID of each row, in the deepest level, and are not also written beside that ID. The other IDs still use the Include Details list. With nothing selected, end IDs use the same columns as the other IDs. With Justify left on and Reverse order off, an end ID that is not in the last column has a gap before these columns.
+
+Do not unflatten a sheet made with one or more End ID Details columns selected. Those detail values can be dropped, or can come back under another column's name. Leave End ID Details empty when the sheet needs to be unflattened.
+
 File -> Save As writes .xlsx, .csv, .tsv or .json. Edit has copy as tab-separated, comma-separated or json.
 
 Saving the main file can also add a flattened sheet. That uses File -> Settings -> xlsx Flatten Settings, not this window. The sheet is the hierarchy you are viewing.
@@ -723,7 +727,7 @@ The output file must be .csv, .tsv, .xlsx or .json. Suffix case is ignored when 
 
 `flatten` turns an ID/parent table into levels across columns.
 
-`unflatten` turns a levels-across-columns table back into ID, parent, details.
+`unflatten` turns a levels-across-columns table back into ID, parent, details. Do not use it on a sheet made with end-detail columns, whether that sheet came from `--end-detail-columns` or from End ID Details in the Flatten sheet window. Those detail values can be dropped, or can come back under another column's name.
 
 #### Required for both
 
@@ -746,7 +750,8 @@ The output file must be .csv, .tsv, .xlsx or .json. Suffix case is ignored when 
 - `--output-sheet NAME` xlsx output sheet. Default: input sheet name, or Sheet1
 - `--delim CHAR` delimiter for csv/tsv output. Default: comma, or tab if the output filepath ends with `.tsv`. `--delim` overrides that. Examples: `--delim tab`, `--delim ,`, `--delim "|"`
 - `--order top-base` or `--order base-top` for **flatten** output direction. Default `top-base`. `base-top` is the same as GUI Reverse order.
-- `--detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--detail-columns C` or `--detail-columns 2,3`. This chooses which detail columns to include. Without this flag, `--details` includes every detail column. The columns are written in sheet order. The ID column and parent columns are rejected.
+- `--detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--detail-columns C` or `--detail-columns 2,3`. This chooses which detail columns to include. Without this flag, `--details` includes every detail column. With `--end-detail-columns`, this list is used for the other IDs only. The columns are written in sheet order. The ID column and parent columns are rejected.
+- `--end-detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--end-detail-columns C` or `--end-detail-columns 2,3`. These columns are written for the end ID of each row, in the deepest level, and are not also written beside that ID. The other IDs use `--detail-columns`, or every detail column when that flag is omitted. Without this flag, end IDs use the same columns as the other IDs. With `--justify` and the default `--order top-base`, an end ID in an earlier column has a gap before these columns. The columns are written in sheet order. The ID column and parent columns are rejected. Do not unflatten a file made with this flag. Those detail values can be dropped, or can come back under another column's name. A flatten made without this flag still unflattens as before. The Flatten sheet window has the same limit when End ID Details has any column selected.
 
 If the delimiter is a shell special character such as `|`, `;`, `>` or `&`, quote it e.g. `--delim "|"`. Without quotes the shell treats those characters as operators and they never reach the program.
 
@@ -756,7 +761,8 @@ Omitted flags are off.
 |-------------|---------------------------------|--------------------|
 | --overwrite | Replace output if it exists     | flatten, unflatten |
 | --details   | Include detail columns          | flatten            |
-| --detail-columns | Which detail columns to include. Requires --details. Default with --details: every detail column | flatten |
+| --detail-columns | Which detail columns to include. Requires --details. Default with --details: every detail column. With --end-detail-columns, this list is for the other IDs only | flatten |
+| --end-detail-columns | Detail columns for the end ID of each row, written in the deepest level. Requires --details. Without this flag, end IDs use the same columns as the other IDs. Do not unflatten a file made with this flag | flatten |
 | --justify   | Pack shorter paths to the left  | flatten            |
 | --index     | Add an index column             | flatten            |
 | --order     | top-base (default) or base-top  | flatten            |

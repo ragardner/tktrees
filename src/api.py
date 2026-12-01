@@ -118,6 +118,10 @@ def _arg_detail_columns(value: str) -> list[int]:
     return _arg_column_list(value, "--detail-columns", "Detail")
 
 
+def _arg_end_detail_columns(value: str) -> list[int]:
+    return _arg_column_list(value, "--end-detail-columns", "Detail")
+
+
 def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
     parser = _ApiParser(
         prog=prog,
@@ -239,6 +243,19 @@ def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
         help=(
             "Which detail columns to include, comma-separated indexes or letters (e.g. 2,3 or C,D). "
             "Requires --details. Without this flag, --details includes every detail column. "
+            "With --end-detail-columns, this list is used for the other IDs only. "
+            "Columns are written in sheet order. The ID column and parent columns are rejected"
+        ),
+    )
+    flatten.add_argument(
+        "--end-detail-columns",
+        dest="end_detail_cols_indices",
+        type=_arg_end_detail_columns,
+        metavar="COLUMNS",
+        help=(
+            "Detail columns for the end ID of each row, written in the deepest level (e.g. 2,3 or C,D). "
+            "Requires --details. The other IDs use --detail-columns, or every detail column if that flag is omitted. "
+            "Without this flag, end IDs use the same columns as the other IDs. "
             "Columns are written in sheet order. The ID column and parent columns are rejected"
         ),
     )

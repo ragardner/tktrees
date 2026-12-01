@@ -224,6 +224,91 @@ class TreeBuilder:
                 if yield_:
                     yield iid
 
+    def _flatten_with_end_details(
+        self,
+        input_sheet: list[list[str]],
+        nodes: dict[str, Node],
+        ic: int,
+        pc: int,
+        pc_name: str,
+        justify_left: bool,
+        reverse: bool,
+        remove_end_ids: int,
+        ancestor_details: dict[int, str],
+        end_details: dict[int, str],
+    ) -> tuple[list[list[str]], list[str]]:
+        # Reverse order and justify left together, or neither, park every end
+        # ID in the deepest column. The other two switch positions keep each
+        # ID at its own depth, so a shorter path leaves a gap before the end
+        # ID's details.
+        align_to_deepest = justify_left == reverse
+        rns = {r[ic].lower(): rn for rn, r in enumerate(input_sheet) if r[ic]}
+        paths: list[list[str]] = []
+        self.n_lvls = 1
+        for iid in self.gen_pc_base_ids(sheet=input_sheet, nodes=nodes, ic=ic, pc=pc, remove_end_ids=remove_end_ids):
+            path = []
+            seen = set()
+            current = iid
+            while current and current not in seen:
+                seen.add(current)
+                path.append(current)
+                parent = nodes[current].ps[pc]
+                current = parent if parent else ""
+            path.reverse()
+            self.n_lvls = max(self.n_lvls, len(path))
+            paths.append(path)
+
+        anc_items = list(ancestor_details.items())
+        end_items = list(end_details.items())
+        if not justify_left:
+            anc_items.reverse()
+            end_items.reverse()
+
+        columns: list[tuple[str, int, int | None]] = []
+        headers: list[str] = []
+        level_order = range(self.n_lvls - 1, -1, -1) if reverse else range(self.n_lvls)
+        for level in level_order:
+            items = end_items if level == self.n_lvls - 1 else anc_items
+            pieces: list[tuple[str, int, int | None, str]] = []
+            if justify_left:
+                pieces.append(("id", level, None, f"{pc_name}_{level}"))
+            for src, name in items:
+                pieces.append(("det", level, src, f"{name}_{level}"))
+            if not justify_left:
+                pieces.append(("id", level, None, f"{pc_name}_{level}"))
+            for kind, lvl, src, header in pieces:
+                columns.append((kind, lvl, src))
+                headers.append(header)
+
+        rows: list[list[str]] = []
+        deepest = self.n_lvls - 1
+        for path in paths:
+            if align_to_deepest:
+                shift = self.n_lvls - len(path)
+                level_of = {iid: depth + shift for depth, iid in enumerate(path)}
+            else:
+                level_of = {iid: depth for depth, iid in enumerate(path)}
+            end_iid = path[-1]
+            id_at: dict[int, str] = {}
+            det_at: dict[tuple[int, int], str] = {}
+            for iid, level in level_of.items():
+                id_at[level] = nodes[iid].name
+                if iid == end_iid:
+                    continue
+                row = input_sheet[rns[iid]]
+                for src, _name in anc_items:
+                    det_at[(level, src)] = row[src]
+            end_row = input_sheet[rns[end_iid]]
+            for src, _name in end_items:
+                det_at[(deepest, src)] = end_row[src]
+            rows.append(
+                [
+                    id_at.get(level, "") if kind == "id" else det_at.get((level, src), "")
+                    for kind, level, src in columns
+                ]
+            )
+        return rows, headers
+
     def build_flattened(
         self,
         input_sheet: list[list[str]],
@@ -240,6 +325,7 @@ class TreeBuilder:
         empty_cells_to_none: bool = False,
         detail_cols_indices: None | list[int] = None,
         remove_end_ids: int = 0,
+        end_detail_cols_indices: None | list[int] = None,
     ) -> list[list[str]]:
         output_headers = []
         detail_columns = detail_columns and len(hiers) + 1 < len(headers)
@@ -248,83 +334,103 @@ class TreeBuilder:
         if detail_columns and detail_cols_indices is not None:
             detail_cols_idxs_names = {i: v for i, v in detail_cols_idxs_names.items() if i in detail_cols_indices}
         pc_name = headers[pc]
-        self.n_lvls = 1
-        rns = {r[ic].lower(): rn for rn, r in enumerate(input_sheet) if r[ic]}
-        for iid in self.gen_pc_base_ids(sheet=input_sheet, nodes=nodes, ic=ic, pc=pc, remove_end_ids=remove_end_ids):
-            node = nodes[iid]
-            if justify_left and not reverse:
-                row = deque()
-                if detail_columns:
-                    row = deque(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names) + row
-                row.appendleft(node.name)
-            elif (justify_left and reverse) or (not justify_left and not reverse):
-                row = [node.name]
-                if detail_columns:
-                    row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
-            elif not justify_left and reverse:
-                row = []
-                if detail_columns:
-                    row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
-                row.append(node.name)
-            if node.ps[pc]:
-                iid = node.ps[pc]
+        end_detail_cols_idxs_names = {}
+        if detail_columns and end_detail_cols_indices:
+            end_set = set(end_detail_cols_indices)
+            end_detail_cols_idxs_names = {
+                i: headers[i] for i in range(len(headers)) if i not in ic_plus_hiers and i in end_set
+            }
+        if end_detail_cols_idxs_names:
+            output_sheet, output_headers = self._flatten_with_end_details(
+                input_sheet=input_sheet,
+                nodes=nodes,
+                ic=ic,
+                pc=pc,
+                pc_name=pc_name,
+                justify_left=justify_left,
+                reverse=reverse,
+                remove_end_ids=remove_end_ids,
+                ancestor_details=detail_cols_idxs_names,
+                end_details=end_detail_cols_idxs_names,
+            )
+        else:
+            self.n_lvls = 1
+            rns = {r[ic].lower(): rn for rn, r in enumerate(input_sheet) if r[ic]}
+            for iid in self.gen_pc_base_ids(sheet=input_sheet, nodes=nodes, ic=ic, pc=pc, remove_end_ids=remove_end_ids):
                 node = nodes[iid]
-                lvl = 2
-                self.n_lvls = max(self.n_lvls, 2)
-                while iid:
-                    if justify_left and not reverse:
-                        if detail_columns:
-                            row.extendleft(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
-                        row.appendleft(node.name)
-                    elif (justify_left and reverse) or (not justify_left and not reverse):
-                        row.append(node.name)
-                        if detail_columns:
-                            row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
-                    elif not justify_left and reverse:
-                        if detail_columns:
-                            row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
-                        row.append(node.name)
+                if justify_left and not reverse:
+                    row = deque()
+                    if detail_columns:
+                        row = deque(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names) + row
+                    row.appendleft(node.name)
+                elif (justify_left and reverse) or (not justify_left and not reverse):
+                    row = [node.name]
+                    if detail_columns:
+                        row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
+                elif not justify_left and reverse:
+                    row = []
+                    if detail_columns:
+                        row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
+                    row.append(node.name)
+                if node.ps[pc]:
+                    iid = node.ps[pc]
+                    node = nodes[iid]
+                    lvl = 2
+                    self.n_lvls = max(self.n_lvls, 2)
+                    while iid:
+                        if justify_left and not reverse:
+                            if detail_columns:
+                                row.extendleft(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
+                            row.appendleft(node.name)
+                        elif (justify_left and reverse) or (not justify_left and not reverse):
+                            row.append(node.name)
+                            if detail_columns:
+                                row.extend(input_sheet[rns[iid]][i] for i in detail_cols_idxs_names)
+                        elif not justify_left and reverse:
+                            if detail_columns:
+                                row.extend(input_sheet[rns[iid]][i] for i in reversed(detail_cols_idxs_names))
+                            row.append(node.name)
 
-                    if node.ps[pc]:
-                        lvl += 1
-                        self.n_lvls = max(self.n_lvls, lvl)
-                        iid = node.ps[pc]
-                        node = nodes[iid]
-                    else:
-                        break
+                        if node.ps[pc]:
+                            lvl += 1
+                            self.n_lvls = max(self.n_lvls, lvl)
+                            iid = node.ps[pc]
+                            node = nodes[iid]
+                        else:
+                            break
 
-            output_sheet.append(row if isinstance(row, list) else list(row))
+                output_sheet.append(row if isinstance(row, list) else list(row))
 
-        equalize_sublist_lens(output_sheet)
+            equalize_sublist_lens(output_sheet)
 
-        if justify_left and not reverse:
-            output_sheet = list(map(shift_elements_to_start, output_sheet))
-            for i in range(self.n_lvls):
-                output_headers.append(f"{pc_name}_{i}")
-                if detail_columns:
-                    output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
+            if justify_left and not reverse:
+                output_sheet = list(map(shift_elements_to_start, output_sheet))
+                for i in range(self.n_lvls):
+                    output_headers.append(f"{pc_name}_{i}")
+                    if detail_columns:
+                        output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
 
-        elif justify_left and reverse:
-            for i in reversed(range(self.n_lvls)):
-                output_headers.append(f"{pc_name}_{i}")
-                if detail_columns:
-                    output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
+            elif justify_left and reverse:
+                for i in reversed(range(self.n_lvls)):
+                    output_headers.append(f"{pc_name}_{i}")
+                    if detail_columns:
+                        output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
 
-        elif not justify_left and not reverse:
-            output_sheet = [r[::-1] for r in output_sheet]
-            for i in reversed(range(self.n_lvls)):
-                output_headers.append(f"{pc_name}_{i}")
-                if detail_columns:
-                    output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
-            output_headers = output_headers[::-1]
+            elif not justify_left and not reverse:
+                output_sheet = [r[::-1] for r in output_sheet]
+                for i in reversed(range(self.n_lvls)):
+                    output_headers.append(f"{pc_name}_{i}")
+                    if detail_columns:
+                        output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
+                output_headers = output_headers[::-1]
 
-        elif not justify_left and reverse:
-            output_sheet = list(map(shift_elements_to_end, output_sheet))
-            for i in range(self.n_lvls):
-                output_headers.append(f"{pc_name}_{i}")
-                if detail_columns:
-                    output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
-            output_headers = output_headers[::-1]
+            elif not justify_left and reverse:
+                output_sheet = list(map(shift_elements_to_end, output_sheet))
+                for i in range(self.n_lvls):
+                    output_headers.append(f"{pc_name}_{i}")
+                    if detail_columns:
+                        output_headers.extend(f"{detail_name}_{i}" for detail_name in detail_cols_idxs_names.values())
+                output_headers = output_headers[::-1]
 
         if empty_cells_to_none:
             for rn in range(len(output_sheet)):
@@ -934,6 +1040,32 @@ class RowStorage:
         self.row = r
 
 
+def _reject_non_detail_columns(
+    columns: None | list[int],
+    headers: list[str],
+    id_col: int,
+    parent_cols: list[int],
+    label: str,
+) -> None:
+    if columns is None:
+        return
+    parents = set(parent_cols)
+    problems = []
+    seen = set()
+    for i in columns:
+        if i in seen:
+            continue
+        seen.add(i)
+        if i < 0 or i >= len(headers):
+            problems.append(f"column {i} is outside the header row")
+        elif i == id_col:
+            problems.append(f"column {i} ({headers[i]}) is the ID column")
+        elif i in parents:
+            problems.append(f"column {i} ({headers[i]}) is a parent column")
+    if problems:
+        raise Exception(f"{label}: " + "; ".join(problems))
+
+
 def tk_trees_api(
     api_action: Literal["flatten", "unflatten"],
     input_filepath: str,
@@ -951,6 +1083,7 @@ def tk_trees_api(
     flatten_id_column: int | None = None,
     flatten_parent_column: int | None = None,
     detail_cols_indices: None | list[int] = None,
+    end_detail_cols_indices: None | list[int] = None,
 ) -> None:
     try:
         dialect = csv_dialect_from_delim(csv_delimiter)
@@ -1003,23 +1136,23 @@ def tk_trees_api(
                 raise Exception("flatten requires id and parent column indexes")
             if detail_cols_indices is not None and not detail_columns:
                 raise Exception("--detail-columns requires --details")
+            if end_detail_cols_indices is not None and not detail_columns:
+                raise Exception("--end-detail-columns requires --details")
             headers_orig = sheet.pop(0)
-            if detail_cols_indices is not None:
-                parents = set(all_parent_column_indexes)
-                problems = []
-                seen = set()
-                for i in detail_cols_indices:
-                    if i in seen:
-                        continue
-                    seen.add(i)
-                    if i < 0 or i >= len(headers_orig):
-                        problems.append(f"column {i} is outside the header row")
-                    elif i == flatten_id_column:
-                        problems.append(f"column {i} ({headers_orig[i]}) is the ID column")
-                    elif i in parents:
-                        problems.append(f"column {i} ({headers_orig[i]}) is a parent column")
-                if problems:
-                    raise Exception("Detail column list: " + "; ".join(problems))
+            _reject_non_detail_columns(
+                detail_cols_indices,
+                headers_orig,
+                flatten_id_column,
+                all_parent_column_indexes,
+                "Detail column list",
+            )
+            _reject_non_detail_columns(
+                end_detail_cols_indices,
+                headers_orig,
+                flatten_id_column,
+                all_parent_column_indexes,
+                "End detail column list",
+            )
             sheet, nodes, _warnings, _ = TreeBuilder().build(
                 input_sheet=sheet,
                 output_sheet=[],
@@ -1045,6 +1178,7 @@ def tk_trees_api(
                 reverse=order == "base-top",
                 add_index=add_index,
                 detail_cols_indices=detail_cols_indices,
+                end_detail_cols_indices=end_detail_cols_indices,
             )
 
         elif api_action == "unflatten":
