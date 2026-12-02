@@ -239,8 +239,9 @@ class TreeBuilder:
     ) -> tuple[list[list[str]], list[str]]:
         # Reverse order and justify left together, or neither, park every end
         # ID in the deepest column. The other two switch positions keep each
-        # ID at its own depth, so a shorter path leaves a gap before the end
-        # ID's details.
+        # ID at its own depth. End columns are always written in the deepest
+        # level. An ID that stops earlier also keeps the ordinary detail
+        # columns beside it.
         align_to_deepest = justify_left == reverse
         rns = {r[ic].lower(): rn for rn, r in enumerate(input_sheet) if r[ic]}
         paths: list[list[str]] = []
@@ -266,19 +267,36 @@ class TreeBuilder:
 
         columns: list[tuple[str, int, int | None]] = []
         headers: list[str] = []
+        # End-detail headers drop the level number. A bare name that would
+        # match another header in this row keeps the number.
+        end_header_slots: list[tuple[int, str, str]] = []
         level_order = range(self.n_lvls - 1, -1, -1) if reverse else range(self.n_lvls)
+        deepest_level = self.n_lvls - 1
         for level in level_order:
-            items = end_items if level == self.n_lvls - 1 else anc_items
-            pieces: list[tuple[str, int, int | None, str]] = []
+            items = end_items if level == deepest_level else anc_items
+            pieces: list[tuple[str, int, int | None, str, str | None]] = []
             if justify_left:
-                pieces.append(("id", level, None, f"{pc_name}_{level}"))
+                pieces.append(("id", level, None, f"{pc_name}_{level}", None))
             for src, name in items:
-                pieces.append(("det", level, src, f"{name}_{level}"))
+                suffixed = f"{name}_{level}"
+                bare = name if level == deepest_level else None
+                pieces.append(("det", level, src, suffixed, bare))
             if not justify_left:
-                pieces.append(("id", level, None, f"{pc_name}_{level}"))
-            for kind, lvl, src, header in pieces:
+                pieces.append(("id", level, None, f"{pc_name}_{level}", None))
+            for kind, lvl, src, header, bare in pieces:
+                if bare is not None:
+                    end_header_slots.append((len(headers), bare, header))
                 columns.append((kind, lvl, src))
                 headers.append(header)
+        taken = set(headers)
+        for _idx, _bare, suffixed in end_header_slots:
+            taken.discard(suffixed)
+        for idx, bare, suffixed in end_header_slots:
+            if bare not in taken:
+                headers[idx] = bare
+                taken.add(bare)
+            else:
+                taken.add(suffixed)
 
         rows: list[list[str]] = []
         deepest = self.n_lvls - 1
@@ -289,11 +307,12 @@ class TreeBuilder:
             else:
                 level_of = {iid: depth for depth, iid in enumerate(path)}
             end_iid = path[-1]
+            end_level = level_of[end_iid]
             id_at: dict[int, str] = {}
             det_at: dict[tuple[int, int], str] = {}
             for iid, level in level_of.items():
                 id_at[level] = nodes[iid].name
-                if iid == end_iid:
+                if iid == end_iid and end_level == deepest:
                     continue
                 row = input_sheet[rns[iid]]
                 for src, _name in anc_items:

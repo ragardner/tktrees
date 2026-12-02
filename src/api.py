@@ -254,8 +254,9 @@ def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
         metavar="COLUMNS",
         help=(
             "Detail columns for the end ID of each row, written in the deepest level (e.g. 2,3 or C,D). "
-            "Requires --details. The other IDs use --detail-columns, or every detail column if that flag is omitted. "
-            "Without this flag, end IDs use the same columns as the other IDs. "
+            "Requires --details. An ID that stops earlier also keeps --detail-columns, or every detail column if that flag is omitted. "
+            "Without this flag, every ID uses the same detail columns and the level number stays on every detail header. "
+            "With this flag, the end-detail headers omit the level number unless that name is already used. "
             "Columns are written in sheet order. The ID column and parent columns are rejected"
         ),
     )

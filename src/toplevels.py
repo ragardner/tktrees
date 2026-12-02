@@ -233,7 +233,7 @@ class Export_Flattened_Popup(tk.Toplevel):
         )
 
         self.view_menu = tk.Menu(self.menubar, tearoff=0, **menu_kwargs)
-        self.menubar.add_cascade(label="View", menu=self.view_menu, **menu_kwargs)
+        self.menubar.add_cascade(label="Selectors", menu=self.view_menu, **menu_kwargs)
 
         self.show_controls_var = tk.BooleanVar(value=True)
         self.view_menu.add_checkbutton(

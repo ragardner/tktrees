@@ -373,11 +373,13 @@ Pick which hierarchy (parent column) to flatten. Then:
 - Add index column
 - Remove End IDs: drop that many levels from the end of each path
 
-View -> Show Detail Excluder lets you leave some detail columns out.
+Selectors opens the column lists. Press Flatten sheet after changing either list.
 
-View -> Show End Details opens End ID Details. Nothing is selected at first. Columns selected there are written for the end ID of each row, in the deepest level, and are not also written beside that ID. The other IDs still use the Include Details list. With nothing selected, end IDs use the same columns as the other IDs. With Justify left on and Reverse order off, an end ID that is not in the last column has a gap before these columns.
+Show Detail Excluder opens Include Details. Every detail column starts selected. Turn a column off to leave it out. These columns are written beside each ID. While End ID Details has a selection, this list is used for the other IDs, and also beside an end ID that stops before the deepest level.
 
-Do not unflatten a sheet made with one or more End ID Details columns selected. Those detail values can be dropped, or can come back under another column's name. Leave End ID Details empty when the sheet needs to be unflattened.
+Show End Details opens End ID Details. Nothing is selected at first. Leave it empty and every ID uses the Include Details columns, with the level number on each header. Select one or more columns and those are written in the deepest level for the end ID of each row. They are not also written beside an end ID that already sits in that level. An ID that stops earlier keeps its Include Details columns beside it, and its end-detail values are still written in the deepest level. The hierarchy cell there stays empty. The end-detail headers use the column name without the level number, unless that name is already used by another header.
+
+Do not unflatten a sheet made with one or more End ID Details columns selected. Those detail values can come back under another column's name. Leave End ID Details empty when the sheet needs to be unflattened.
 
 File -> Save As writes .xlsx, .csv, .tsv or .json. Edit has copy as tab-separated, comma-separated or json.
 
@@ -727,7 +729,7 @@ The output file must be .csv, .tsv, .xlsx or .json. Suffix case is ignored when 
 
 `flatten` turns an ID/parent table into levels across columns.
 
-`unflatten` turns a levels-across-columns table back into ID, parent, details. Do not use it on a sheet made with end-detail columns, whether that sheet came from `--end-detail-columns` or from End ID Details in the Flatten sheet window. Those detail values can be dropped, or can come back under another column's name.
+`unflatten` turns a levels-across-columns table back into ID, parent, details. Do not use it on a sheet made with end-detail columns, whether that sheet came from `--end-detail-columns` or from End ID Details in the Flatten sheet window. Those detail values can come back under another column's name.
 
 #### Required for both
 
@@ -751,7 +753,7 @@ The output file must be .csv, .tsv, .xlsx or .json. Suffix case is ignored when 
 - `--delim CHAR` delimiter for csv/tsv output. Default: comma, or tab if the output filepath ends with `.tsv`. `--delim` overrides that. Examples: `--delim tab`, `--delim ,`, `--delim "|"`
 - `--order top-base` or `--order base-top` for **flatten** output direction. Default `top-base`. `base-top` is the same as GUI Reverse order.
 - `--detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--detail-columns C` or `--detail-columns 2,3`. This chooses which detail columns to include. Without this flag, `--details` includes every detail column. With `--end-detail-columns`, this list is used for the other IDs only. The columns are written in sheet order. The ID column and parent columns are rejected.
-- `--end-detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--end-detail-columns C` or `--end-detail-columns 2,3`. These columns are written for the end ID of each row, in the deepest level, and are not also written beside that ID. The other IDs use `--detail-columns`, or every detail column when that flag is omitted. Without this flag, end IDs use the same columns as the other IDs. With `--justify` and the default `--order top-base`, an end ID in an earlier column has a gap before these columns. The columns are written in sheet order. The ID column and parent columns are rejected. Do not unflatten a file made with this flag. Those detail values can be dropped, or can come back under another column's name. A flatten made without this flag still unflattens as before. The Flatten sheet window has the same limit when End ID Details has any column selected.
+- `--end-detail-columns COLUMNS` for **flatten**, together with `--details`. Comma-separated indexes or letters, for example `--end-detail-columns C` or `--end-detail-columns 2,3`. These columns are written in the deepest level for the end ID of each row, and are not also written beside an end ID that already sits in that level. An ID that stops in an earlier column keeps the `--detail-columns` list beside it, or every detail column when that flag is omitted, and its end-detail values are still written in the deepest level. The hierarchy cell there stays empty. Those headers use the column name without the level number, unless that name is already used by another header. Without this flag, every ID uses the same detail columns, and every detail header keeps its level number. The columns are written in sheet order. The ID column and parent columns are rejected. Do not unflatten a file made with this flag. Those detail values can come back under another column's name. A flatten made without this flag still unflattens as before. The Flatten sheet window has the same limit when End ID Details has any column selected.
 
 If the delimiter is a shell special character such as `|`, `;`, `>` or `&`, quote it e.g. `--delim "|"`. Without quotes the shell treats those characters as operators and they never reach the program.
 
@@ -762,7 +764,7 @@ Omitted flags are off.
 | --overwrite | Replace output if it exists     | flatten, unflatten |
 | --details   | Include detail columns          | flatten            |
 | --detail-columns | Which detail columns to include. Requires --details. Default with --details: every detail column. With --end-detail-columns, this list is for the other IDs only | flatten |
-| --end-detail-columns | Detail columns for the end ID of each row, written in the deepest level. Requires --details. Without this flag, end IDs use the same columns as the other IDs. Do not unflatten a file made with this flag | flatten |
+| --end-detail-columns | Detail columns for the end ID of each row, written in the deepest level. Requires --details. An earlier end ID also keeps the ordinary detail columns beside it. Without this flag, every ID uses the same detail columns. Do not unflatten a file made with this flag | flatten |
 | --justify   | Pack shorter paths to the left  | flatten            |
 | --index     | Add an index column             | flatten            |
 | --order     | top-base (default) or base-top  | flatten            |
