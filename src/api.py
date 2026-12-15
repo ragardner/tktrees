@@ -257,7 +257,20 @@ def build_parser(prog: str = "TKTREES.pyw") -> argparse.ArgumentParser:
             "Requires --details. An ID that stops earlier also keeps --detail-columns, or every detail column if that flag is omitted. "
             "Without this flag, every ID uses the same detail columns and the level number stays on every detail header. "
             "With this flag, the end-detail headers omit the level number unless that name is already used. "
-            "Columns are written in sheet order. The ID column and parent columns are rejected"
+            "Columns are written in sheet order. The ID column and parent columns are rejected. "
+            "An Include Details column that is not in this list is still written, including beside an ID in the deepest level. "
+            "Use --no-keep-other-columns to leave those columns off the deepest level"
+        ),
+    )
+    flatten.add_argument(
+        "--keep-other-columns",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        dest="keep_other_columns",
+        help=(
+            "With --end-detail-columns, keep Include Details columns that are not in the end list (the default). "
+            "--no-keep-other-columns leaves those columns off an end ID in the deepest level. "
+            "Requires --end-detail-columns"
         ),
     )
     flatten.add_argument(

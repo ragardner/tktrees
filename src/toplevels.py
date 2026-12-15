@@ -414,6 +414,16 @@ class Export_Flattened_Popup(tk.Toplevel):
         self.end_detail_selector.grid(row=1, column=0, columnspan=2, sticky="nswe", padx=10, pady=(10, 0))
         self.end_detail_selector.set_sheet_data([[name] for name in detail_names])
 
+        self.keep_other_columns_button = X_Checkbutton(
+            self.end_detail_frame,
+            text="Keep other columns",
+            style="x_button.Std.TButton",
+            compound="right",
+            checked=True,
+            command=self.build_flattened,
+        )
+        self.keep_other_columns_button.grid(row=2, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 10))
+
         self.sheetdisplay.enable_bindings("all", "ctrl_select")
         self.sheetdisplay.extra_bindings("begin_edit_cell", self.begin_edit)
         self.sheetdisplay.extra_bindings("end_edit_cell", self.end_edit)
@@ -457,6 +467,7 @@ class Export_Flattened_Popup(tk.Toplevel):
             width = max(
                 self.detail_label.winfo_reqwidth() + self.hide_detail_button.winfo_reqwidth(),
                 self.end_detail_label.winfo_reqwidth() + self.hide_end_detail_button.winfo_reqwidth(),
+                self.keep_other_columns_button.winfo_reqwidth(),
             ) + 70
             if self.show_detail_var.get():
                 self.detail_frame.config(width=width)
@@ -576,6 +587,7 @@ class Export_Flattened_Popup(tk.Toplevel):
                 detail_cols_indices=finalized_cols,
                 remove_end_ids=self.subtract_levels_var.get(),
                 end_detail_cols_indices=end_cols or None,
+                keep_other_columns=self.keep_other_columns_button.get_checked(),
             ),
             verify=False,
         )

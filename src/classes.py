@@ -236,12 +236,15 @@ class TreeBuilder:
         remove_end_ids: int,
         ancestor_details: dict[int, str],
         end_details: dict[int, str],
+        keep_other_columns: bool,
     ) -> tuple[list[list[str]], list[str]]:
         # Reverse order and justify left together, or neither, park every end
         # ID in the deepest column. The other two switch positions keep each
         # ID at its own depth. End columns are always written in the deepest
         # level. An ID that stops earlier also keeps the ordinary detail
-        # columns beside it.
+        # columns beside it. With keep_other_columns, an Include Details
+        # column that is not in the end list is also written at the deepest
+        # level, beside an ID that sits there.
         align_to_deepest = justify_left == reverse
         rns = {r[ic].lower(): rn for rn, r in enumerate(input_sheet) if r[ic]}
         paths: list[list[str]] = []
@@ -259,11 +262,10 @@ class TreeBuilder:
             self.n_lvls = max(self.n_lvls, len(path))
             paths.append(path)
 
-        anc_items = list(ancestor_details.items())
-        end_items = list(end_details.items())
-        if not justify_left:
-            anc_items.reverse()
-            end_items.reverse()
+        anc_sheet = list(ancestor_details.items())
+        end_sheet = list(end_details.items())
+        end_set = set(end_details)
+        include_only = [(src, name) for src, name in anc_sheet if src not in end_set]
 
         columns: list[tuple[str, int, int | None]] = []
         headers: list[str] = []
@@ -273,13 +275,18 @@ class TreeBuilder:
         level_order = range(self.n_lvls - 1, -1, -1) if reverse else range(self.n_lvls)
         deepest_level = self.n_lvls - 1
         for level in level_order:
-            items = end_items if level == deepest_level else anc_items
+            if level == deepest_level:
+                items = (include_only + end_sheet) if keep_other_columns else list(end_sheet)
+            else:
+                items = list(anc_sheet)
+            if not justify_left:
+                items = list(reversed(items))
             pieces: list[tuple[str, int, int | None, str, str | None]] = []
             if justify_left:
                 pieces.append(("id", level, None, f"{pc_name}_{level}", None))
             for src, name in items:
                 suffixed = f"{name}_{level}"
-                bare = name if level == deepest_level else None
+                bare = name if level == deepest_level and src in end_set else None
                 pieces.append(("det", level, src, suffixed, bare))
             if not justify_left:
                 pieces.append(("id", level, None, f"{pc_name}_{level}", None))
@@ -313,12 +320,16 @@ class TreeBuilder:
             for iid, level in level_of.items():
                 id_at[level] = nodes[iid].name
                 if iid == end_iid and end_level == deepest:
+                    if keep_other_columns:
+                        row = input_sheet[rns[iid]]
+                        for src, _name in include_only:
+                            det_at[(level, src)] = row[src]
                     continue
                 row = input_sheet[rns[iid]]
-                for src, _name in anc_items:
+                for src, _name in anc_sheet:
                     det_at[(level, src)] = row[src]
             end_row = input_sheet[rns[end_iid]]
-            for src, _name in end_items:
+            for src, _name in end_sheet:
                 det_at[(deepest, src)] = end_row[src]
             rows.append(
                 [
@@ -345,6 +356,7 @@ class TreeBuilder:
         detail_cols_indices: None | list[int] = None,
         remove_end_ids: int = 0,
         end_detail_cols_indices: None | list[int] = None,
+        keep_other_columns: bool = True,
     ) -> list[list[str]]:
         output_headers = []
         detail_columns = detail_columns and len(hiers) + 1 < len(headers)
@@ -371,6 +383,7 @@ class TreeBuilder:
                 remove_end_ids=remove_end_ids,
                 ancestor_details=detail_cols_idxs_names,
                 end_details=end_detail_cols_idxs_names,
+                keep_other_columns=keep_other_columns,
             )
         else:
             self.n_lvls = 1
@@ -1103,6 +1116,7 @@ def tk_trees_api(
     flatten_parent_column: int | None = None,
     detail_cols_indices: None | list[int] = None,
     end_detail_cols_indices: None | list[int] = None,
+    keep_other_columns: bool | None = None,
 ) -> None:
     try:
         dialect = csv_dialect_from_delim(csv_delimiter)
@@ -1157,6 +1171,8 @@ def tk_trees_api(
                 raise Exception("--detail-columns requires --details")
             if end_detail_cols_indices is not None and not detail_columns:
                 raise Exception("--end-detail-columns requires --details")
+            if keep_other_columns is not None and not end_detail_cols_indices:
+                raise Exception("--keep-other-columns requires --end-detail-columns")
             headers_orig = sheet.pop(0)
             _reject_non_detail_columns(
                 detail_cols_indices,
@@ -1198,6 +1214,7 @@ def tk_trees_api(
                 add_index=add_index,
                 detail_cols_indices=detail_cols_indices,
                 end_detail_cols_indices=end_detail_cols_indices,
+                keep_other_columns=True if keep_other_columns is None else keep_other_columns,
             )
 
         elif api_action == "unflatten":
