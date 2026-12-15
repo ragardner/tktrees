@@ -275,26 +275,42 @@ class TreeBuilder:
         level_order = range(self.n_lvls - 1, -1, -1) if reverse else range(self.n_lvls)
         deepest_level = self.n_lvls - 1
         for level in level_order:
-            if level == deepest_level:
-                items = (include_only + end_sheet) if keep_other_columns else list(end_sheet)
+            if level == deepest_level and keep_other_columns:
+                items = list(include_only)
+            elif level == deepest_level:
+                items = []
             else:
                 items = list(anc_sheet)
             if not justify_left:
                 items = list(reversed(items))
-            pieces: list[tuple[str, int, int | None, str, str | None]] = []
+            pieces: list[tuple[str, int, int | None, str]] = []
             if justify_left:
-                pieces.append(("id", level, None, f"{pc_name}_{level}", None))
+                pieces.append(("id", level, None, f"{pc_name}_{level}"))
             for src, name in items:
-                suffixed = f"{name}_{level}"
-                bare = name if level == deepest_level and src in end_set else None
-                pieces.append(("det", level, src, suffixed, bare))
+                pieces.append(("det", level, src, f"{name}_{level}"))
             if not justify_left:
-                pieces.append(("id", level, None, f"{pc_name}_{level}", None))
-            for kind, lvl, src, header, bare in pieces:
-                if bare is not None:
-                    end_header_slots.append((len(headers), bare, header))
+                pieces.append(("id", level, None, f"{pc_name}_{level}"))
+            for kind, lvl, src, header in pieces:
                 columns.append((kind, lvl, src))
                 headers.append(header)
+        # End columns sit on the outer side of the base column. Sheet order
+        # reads outward from that column, so a block on the left is reversed.
+        end_block = list(reversed(end_sheet)) if reverse else list(end_sheet)
+        end_columns: list[tuple[str, int, int | None]] = []
+        end_headers: list[str] = []
+        for src, name in end_block:
+            end_header_slots.append((len(end_headers), name, f"{name}_{deepest_level}"))
+            end_columns.append(("det", deepest_level, src))
+            end_headers.append(f"{name}_{deepest_level}")
+        if reverse:
+            columns = end_columns + columns
+            headers = end_headers + headers
+        else:
+            end_header_slots = [
+                (len(headers) + idx, bare, suffixed) for idx, bare, suffixed in end_header_slots
+            ]
+            columns = columns + end_columns
+            headers = headers + end_headers
         taken = set(headers)
         for _idx, _bare, suffixed in end_header_slots:
             taken.discard(suffixed)
